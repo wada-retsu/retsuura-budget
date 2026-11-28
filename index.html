@@ -48,6 +48,13 @@
   .center{ max-width:360px; margin:12vh auto 0; padding:0 16px; }
   .err{ color:var(--bad); font-size:13px; min-height:18px; }
   .chip{ font-size:11px; border:1px solid var(--line); border-radius:99px; padding:1px 7px; color:var(--sub); }
+  .itemrow{ display:flex; gap:6px; align-items:center; margin-top:6px; }
+  .itemrow .it-name{ flex:2; width:auto; }
+  .itemrow .it-price{ flex:1; width:auto; }
+  .itemrow .it-qty{ width:52px; flex:none; }
+  .itemrow .it-unk{ display:flex; align-items:center; gap:2px; font-size:12px; color:var(--sub); flex:none; margin:0; }
+  .itemrow .it-unk input{ width:auto; }
+  .itemrow .it-del{ flex:none; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 10px; font-size:14px; color:var(--bad); }
 </style>
 </head>
 <body>
@@ -116,6 +123,10 @@
         <input id="fStore" type="text">
         <label>メモ</label>
         <input id="fMemo" type="text">
+        <label>🧾 レシート明細（必要な時だけ）</label>
+        <div id="itemRows"></div>
+        <button type="button" id="addItemBtn" style="margin-top:8px;">＋ 品目を追加</button>
+        <div class="sub" style="margin-top:6px;">明細の合計は、値引き等で金額と合わないことがあります。「不明」は印字が判別できない品目用です</div>
         <label>入力した人</label>
         <div class="seg" id="fPersonSeg">
           <button data-v="retsu">🐸 れつ</button>
@@ -125,11 +136,6 @@
         <p class="err" id="formErr"></p>
         <button class="primary" id="saveBtn">保存する</button>
         <button class="danger hidden" id="deleteBtn">この記録を削除</button>
-      </div>
-      <div class="card hidden" id="receiptCard">
-        <div style="font-weight:600;">🧾 レシート内訳</div>
-        <div id="receiptItems" style="margin-top:8px;"></div>
-        <div class="sub" style="margin-top:8px;">内訳は表示専用です。値引き等で合計と合わないことがあります</div>
       </div>
     </section>
   </main>
@@ -263,6 +269,40 @@ function fillFilter(){
   $("filterCategory").innerHTML = `<option value="">すべて</option>` + EXPENSE_CATS.concat(INCOME_CATS).map(c=>`<option>${c}</option>`).join("");
 }
 
+function addItemRow(it){
+  const div = document.createElement("div");
+  div.className = "itemrow";
+  div.innerHTML = `<input type="text" class="it-name" placeholder="品名">
+    <input type="number" class="it-price" inputmode="numeric" min="0" placeholder="金額">
+    <input type="number" class="it-qty" inputmode="numeric" min="1" value="1">
+    <label class="it-unk"><input type="checkbox" class="it-unknown">不明</label>
+    <button type="button" class="it-del">✕</button>`;
+  if(it){
+    div.querySelector(".it-name").value = it.is_unknown && it.raw_name ? it.raw_name : (it.name || "");
+    div.querySelector(".it-price").value = it.price ?? "";
+    div.querySelector(".it-qty").value = it.qty || 1;
+    div.querySelector(".it-unknown").checked = !!it.is_unknown;
+  }
+  div.querySelector(".it-del").addEventListener("click", ()=> div.remove());
+  $("itemRows").appendChild(div);
+}
+
+function collectItems(){
+  const out = [];
+  for(const div of $("itemRows").children){
+    const name = div.querySelector(".it-name").value.trim();
+    const priceRaw = div.querySelector(".it-price").value;
+    if(!name && priceRaw === "") continue;
+    if(!name) return { error: "明細の品名が空の行があります" };
+    const price = parseInt(priceRaw, 10);
+    if(isNaN(price) || price < 0) return { error: "明細の金額を確認してください" };
+    const qty = parseInt(div.querySelector(".it-qty").value, 10) || 1;
+    const unk = div.querySelector(".it-unknown").checked;
+    out.push({ name, raw_name: name, price, qty: qty < 1 ? 1 : qty, is_unknown: unk });
+  }
+  return { items: out };
+}
+
 function resetForm(){
   $("fId").value = "";
   $("fDate").value = new Date().toISOString().slice(0,10);
@@ -273,8 +313,7 @@ function resetForm(){
   segSet("fPersonSeg", last);
   $("formErr").textContent = "";
   $("deleteBtn").classList.add("hidden");
-  $("receiptCard").classList.add("hidden");
-  $("receiptItems").innerHTML = "";
+  $("itemRows").innerHTML = "";
 }
 
 function openEdit(id){
@@ -290,16 +329,8 @@ function openEdit(id){
   $("fMemo").value = t.memo || "";
   segSet("fPersonSeg", t.entered_by);
   $("deleteBtn").classList.remove("hidden");
-  const items = itemsByTx[t.id];
-  if(items && items.length){
-    $("receiptItems").innerHTML = items.map(it=>
-      `<div class="row" style="margin-top:4px;"><span>${it.is_unknown ? "不明" : it.name}${it.qty>1 ? " ×"+it.qty : ""}${it.is_unknown && it.raw_name ? ` <span class="sub">（印字：${it.raw_name}）</span>` : ""}</span><span class="num">${yen(it.price)}</span></div>`
-    ).join("");
-    $("receiptCard").classList.remove("hidden");
-  } else {
-    $("receiptCard").classList.add("hidden");
-    $("receiptItems").innerHTML = "";
-  }
+  $("itemRows").innerHTML = "";
+  (itemsByTx[t.id] || []).forEach(it => addItemRow(it));
   showTab("input");
 }
 
@@ -314,10 +345,25 @@ async function save(){
     entered_by: segGet("fPersonSeg")
   };
   if(!row.date || !row.amount || row.amount <= 0){ $("formErr").textContent = "日付と金額を確認してください"; return; }
+  const ci = collectItems();
+  if(ci.error){ $("formErr").textContent = ci.error; return; }
   localStorage.setItem("entered_by", row.entered_by);
   const id = $("fId").value;
-  const res = id ? await sb.from("transactions").update(row).eq("id",id) : await sb.from("transactions").insert(row);
-  if(res.error){ $("formErr").textContent = "保存できませんでした：" + res.error.message; return; }
+  let txId = id;
+  if(id){
+    const res = await sb.from("transactions").update(row).eq("id",id);
+    if(res.error){ $("formErr").textContent = "保存できませんでした：" + res.error.message; return; }
+  } else {
+    const res = await sb.from("transactions").insert(row).select();
+    if(res.error){ $("formErr").textContent = "保存できませんでした：" + res.error.message; return; }
+    txId = res.data[0].id;
+  }
+  const del = await sb.from("receipt_items").delete().eq("transaction_id", txId);
+  if(del.error){ $("formErr").textContent = "明細の保存に失敗しました：" + del.error.message; return; }
+  if(ci.items.length){
+    const ins = await sb.from("receipt_items").insert(ci.items.map(it => ({ ...it, transaction_id: txId })));
+    if(ins.error){ $("formErr").textContent = "明細の保存に失敗しました：" + ins.error.message; return; }
+  }
   await loadAll();
   showTab("home");
 }
@@ -340,6 +386,7 @@ async function init(){
   $("nextMonth").addEventListener("click",()=>{ viewMonth = shiftMonth(viewMonth, 1); render(); });
   $("filterCategory").addEventListener("change",e=>{ filterCat = e.target.value; renderList(); });
   $("saveBtn").addEventListener("click", save);
+  $("addItemBtn").addEventListener("click", ()=> addItemRow());
   $("deleteBtn").addEventListener("click", removeTx);
   $("loginBtn").addEventListener("click", async ()=>{
     $("loginErr").textContent = "";
