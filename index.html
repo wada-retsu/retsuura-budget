@@ -140,8 +140,8 @@ const SUPABASE_URL = "https://dylfcivhonwjtfpdeosb.supabase.co";
 const SUPABASE_KEY = "sb_publishable_X5vgbL_gbAT8Vg1RBMdk6Q_SWp8CXLw";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const EXPENSE_CATS = ["自炊費","外食費","日用雑貨費","水道光熱費","通信費","交通費","医療費","住居費","れつ小遣い","うらら小遣い","娯楽費","その他"];
-const INCOME_CATS = ["給与（れつ）","給与（うらら）","ボーナス","その他収入"];
+const EXPENSE_CATS = ["自炊費","外食費","飲料","日用雑貨費","水道光熱費","通信費","交通費","医療費","医療・保険費","住居費","ローン","れつ小遣い","うらら小遣い","れつ昼飯","うらら昼飯","美容費","娯楽費","その他"];
+const INCOME_CATS = ["給与（れつ）","給与（うらら）","給料","ボーナス","その他収入","その他"];
 const PERSON = { retsu:"🐸 れつ", urara:"🥟 うらら", muse:"Muse" };
 const yen = n => "¥" + Number(n||0).toLocaleString("ja-JP");
 
