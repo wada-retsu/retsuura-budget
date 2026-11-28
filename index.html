@@ -126,6 +126,11 @@
         <button class="primary" id="saveBtn">保存する</button>
         <button class="danger hidden" id="deleteBtn">この記録を削除</button>
       </div>
+      <div class="card hidden" id="receiptCard">
+        <div style="font-weight:600;">🧾 レシート内訳</div>
+        <div id="receiptItems" style="margin-top:8px;"></div>
+        <div class="sub" style="margin-top:8px;">内訳は表示専用です。値引き等で合計と合わないことがあります</div>
+      </div>
     </section>
   </main>
   <nav>
@@ -147,6 +152,7 @@ const yen = n => "¥" + Number(n||0).toLocaleString("ja-JP");
 
 let settings = { food_home_target:30000, food_out_target:10000, allowance_amount:20000 };
 let allTx = [];
+let itemsByTx = {};
 let viewMonth = (()=>{ const d=new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
 let filterCat = "";
 
@@ -162,6 +168,9 @@ async function loadAll(){
   if(!s.error && s.data) settings = s.data;
   const t = await sb.from("transactions").select("*").order("date",{ascending:false}).order("created_at",{ascending:false}).limit(5000);
   if(!t.error) allTx = t.data || [];
+  const ri = await sb.from("receipt_items").select("*").order("created_at",{ascending:true}).limit(20000);
+  itemsByTx = {};
+  if(!ri.error && ri.data) ri.data.forEach(it=>{ (itemsByTx[it.transaction_id] = itemsByTx[it.transaction_id]||[]).push(it); });
   render();
 }
 
@@ -221,7 +230,7 @@ function renderList(){
   $("listBody").innerHTML = days.map(d=>{
     const daySum = sum(byDay[d].filter(t=>t.type==="expense"));
     const rows = byDay[d].map(t=>`<div class="tx" data-id="${t.id}">
-      <div><div>${t.category} <span class="chip">${PERSON[t.entered_by]||t.entered_by}</span></div>
+      <div><div>${t.category} <span class="chip">${PERSON[t.entered_by]||t.entered_by}</span>${itemsByTx[t.id] ? " 🧾" : ""}</div>
       <div class="sub">${[t.store,t.memo].filter(Boolean).join(" / ")||"　"}</div></div>
       <div class="amt ${t.type==="income"?"inc":""}">${t.type==="income"?"+":"−"}${yen(t.amount)}</div>
     </div>`).join("");
@@ -264,6 +273,8 @@ function resetForm(){
   segSet("fPersonSeg", last);
   $("formErr").textContent = "";
   $("deleteBtn").classList.add("hidden");
+  $("receiptCard").classList.add("hidden");
+  $("receiptItems").innerHTML = "";
 }
 
 function openEdit(id){
@@ -279,6 +290,16 @@ function openEdit(id){
   $("fMemo").value = t.memo || "";
   segSet("fPersonSeg", t.entered_by);
   $("deleteBtn").classList.remove("hidden");
+  const items = itemsByTx[t.id];
+  if(items && items.length){
+    $("receiptItems").innerHTML = items.map(it=>
+      `<div class="row" style="margin-top:4px;"><span>${it.is_unknown ? "不明" : it.name}${it.qty>1 ? " ×"+it.qty : ""}${it.is_unknown && it.raw_name ? ` <span class="sub">（印字：${it.raw_name}）</span>` : ""}</span><span class="num">${yen(it.price)}</span></div>`
+    ).join("");
+    $("receiptCard").classList.remove("hidden");
+  } else {
+    $("receiptCard").classList.add("hidden");
+    $("receiptItems").innerHTML = "";
+  }
   showTab("input");
 }
 
