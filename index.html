@@ -26,16 +26,9 @@
   .bar{ height:8px; background:#eee9df; border-radius:99px; overflow:hidden; margin:6px 0 2px; }
   .bar > div{ height:100%; background:var(--acc); border-radius:99px; }
   .bar.over > div{ background:var(--bad); }
-  .abar{ position:relative; height:10px; background:#DDD5C2; border-radius:99px; overflow:hidden; margin-top:4px; display:flex; }
-  .abar .seg-teal{ background:#4E9A94; height:100%; flex:none; }
-  .abar .seg-over{ background:#E2703A; height:100%; flex:none; }
-  .abar .divider{ position:absolute; top:0; bottom:0; width:2px; background:#fff; }
-  .chips{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
-  .achip{ font-size:11px; font-weight:700; border-radius:99px; padding:2px 8px; }
-  .achip.beige{ background:#EFE9DC; color:var(--ink); }
-  .achip.fill{ background:#E2703A; color:#fff; }
-  .achip.outline{ border:1px solid #E2703A; color:#E2703A; }
-  .achip.bad{ background:var(--bad); color:#fff; }
+  .abar{ position:relative; height:10px; background:#DDD5C2; border-radius:99px; overflow:hidden; margin-top:4px; }
+  .abar .lap1{ background:#4E9A94; height:100%; border-radius:99px; }
+  .abar .lap2{ position:absolute; left:0; top:0; bottom:0; background:#2E6B65; border-radius:99px; }
   .monthbar{ display:flex; align-items:center; justify-content:space-between; margin:6px 2px; }
   .monthbar button{ border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 12px; font-size:14px; }
   .monthbar b{ font-size:16px; }
@@ -209,24 +202,12 @@ function allowanceHTML(person, cat){
   const prev = sum(allTx.filter(t=>inMonth(t,shiftMonth(viewMonth,-1)) && t.category===cat));
   const advanceIn = Math.min(Math.max(0, prev - amt), amt);
   const frame = amt - advanceIn;
-  const advanceOut = Math.min(Math.max(0, cur - frame), amt);
-  const overCap = Math.max(0, cur - frame - amt);
-  const borrowing = advanceOut > 0;
-  const maxScale = borrowing ? frame + amt : Math.max(frame, 1);
-  const tealW = Math.min(cur, frame) / maxScale * 100;
-  const overW = Math.min(cur - Math.min(cur, frame), amt + overCap) / maxScale * 100;
-  let status;
-  if(overCap > 0) status = `<span style="color:var(--bad)">前借り上限を ${yen(overCap)} 超過</span>`;
-  else if(borrowing) status = `<span style="color:#E2703A">（前借り）残り <b>${yen(amt - advanceOut)}</b></span>`;
-  else status = `残り <b>${yen(frame - cur)}</b>`;
-  let chips = "";
-  if(advanceIn > 0) chips += `<span class="achip beige">先月の前借り ${yen(advanceIn)} 差し引き済み</span>`;
-  if(borrowing && overCap === 0) chips += `<span class="achip fill">翌月分から ${yen(advanceOut)} 前借り中</span><span class="achip outline">あと ${yen(amt - advanceOut)} まで前借り可能</span>`;
-  if(overCap > 0) chips += `<span class="achip fill">翌月分から ${yen(amt)} 前借り中</span><span class="achip bad">上限を ${yen(overCap)} 超過</span>`;
+  const lap1W = frame > 0 ? Math.min(cur, frame) / frame * 100 : (cur > 0 ? 0 : 0);
+  const lap2Amt = Math.max(0, cur - frame);
+  const lap2W = Math.min(lap2Amt, amt) / amt * 100;
   return `<div style="margin-top:12px;">
-    <div class="row"><span><b>${PERSON[person]}小遣い</b></span><span class="num"><b>${yen(cur)}</b> <span class="sub">${status}</span></span></div>
-    <div class="abar"><div class="seg-teal" style="width:${tealW}%"></div><div class="seg-over" style="width:${overW}%"></div>${borrowing ? `<div class="divider" style="left:calc(${frame/maxScale*100}% - 1px)"></div>` : ""}</div>
-    ${chips ? `<div class="chips">${chips}</div>` : ""}
+    <div class="row"><span><b>${PERSON[person]}小遣い</b></span><span class="num"><b>${yen(cur)}</b></span></div>
+    <div class="abar"><div class="lap1" style="width:${lap1W}%"></div>${lap2Amt > 0 ? `<div class="lap2" style="width:${lap2W}%"></div>` : ""}</div>
   </div>`;
 }
 
