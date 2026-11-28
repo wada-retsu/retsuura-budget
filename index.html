@@ -13,7 +13,7 @@
 <style>
   :root{ --bg:#f7f5f0; --card:#fff; --ink:#22252a; --sub:#6b7280; --line:#e7e2d9; --acc:#2f7d5b; --warn:#d97706; --bad:#dc2626; }
   *{ box-sizing:border-box; }
-  body{ margin:0; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--ink); }
+  body{ margin:0; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--ink); overflow-x:hidden; }
   header{ position:sticky; top:0; background:var(--bg); padding:12px 16px 8px; display:flex; align-items:center; justify-content:space-between; z-index:5; }
   header h1{ font-size:17px; margin:0; }
   header button{ border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 10px; font-size:13px; }
@@ -48,9 +48,10 @@
   .center{ max-width:360px; margin:12vh auto 0; padding:0 16px; }
   .err{ color:var(--bad); font-size:13px; min-height:18px; }
   .chip{ font-size:11px; border:1px solid var(--line); border-radius:99px; padding:1px 7px; color:var(--sub); }
-  .itemrow{ display:flex; gap:6px; align-items:center; margin-top:6px; }
-  .itemrow .it-name{ flex:2; width:auto; }
-  .itemrow .it-price{ flex:1; width:auto; }
+  .itemrow{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; }
+  .itemrow > *{ min-width:0; }
+  .itemrow .it-name{ flex:1 1 52%; width:auto; }
+  .itemrow .it-price{ flex:1 1 24%; width:auto; }
   .itemrow .it-qty{ width:52px; flex:none; }
   .itemrow .it-unk{ display:flex; align-items:center; gap:2px; font-size:12px; color:var(--sub); flex:none; margin:0; }
   .itemrow .it-unk input{ width:auto; }
