@@ -53,6 +53,7 @@
   .itemrow .it-name{ flex:1 1 52%; width:auto; }
   .itemrow .it-price{ flex:1 1 24%; width:auto; }
   .itemrow .it-qty{ width:52px; flex:none; }
+  .itemrow .it-unit{ flex:none; font-size:14px; color:var(--sub); margin-left:-2px; }
   .itemrow .it-unk{ display:flex; align-items:center; gap:2px; font-size:12px; color:var(--sub); flex:none; margin:0; }
   .itemrow .it-unk input{ width:auto; }
   .itemrow .it-del{ flex:none; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 10px; font-size:14px; color:var(--bad); }
@@ -274,7 +275,7 @@ function addItemRow(it){
   const div = document.createElement("div");
   div.className = "itemrow";
   div.innerHTML = `<input type="text" class="it-name" placeholder="品名">
-    <input type="number" class="it-price" inputmode="numeric" min="0" placeholder="金額">
+    <input type="number" class="it-price" inputmode="numeric" min="0" placeholder="金額"><span class="it-unit">円</span>
     <input type="number" class="it-qty" inputmode="numeric" min="1" value="1">
     <label class="it-unk"><input type="checkbox" class="it-unknown">不明</label>
     <button type="button" class="it-del">✕</button>`;
