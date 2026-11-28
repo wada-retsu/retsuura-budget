@@ -28,7 +28,8 @@
   .bar.over > div{ background:var(--bad); }
   .abar{ position:relative; height:10px; background:#DDD5C2; border-radius:99px; overflow:hidden; margin-top:4px; }
   .abar .lap1{ background:#4E9A94; height:100%; border-radius:99px; }
-  .abar .lap2{ position:absolute; left:0; top:0; bottom:0; background:#2E6B65; border-radius:99px; min-width:14px; border-right:2px solid #fff; }
+  .abar .lap2{ position:absolute; left:0; top:0; bottom:0; background:var(--bad); border-radius:99px; min-width:14px; border-right:2px solid #fff; }
+  .abar .lap1.green{ background:var(--acc); }
   .monthbar{ display:flex; align-items:center; justify-content:space-between; margin:6px 2px; }
   .monthbar button{ border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 12px; font-size:14px; }
   .monthbar b{ font-size:16px; }
@@ -185,13 +186,19 @@ async function loadAll(){
   render();
 }
 
+function lapBarHTML(used, target, green){
+  const lap1W = target > 0 ? Math.min(used, target) / target * 100 : 0;
+  const over = used - target;
+  const lap2W = target > 0 ? Math.min(over, target) / target * 100 : 0;
+  return `<div class="abar"><div class="lap1${green ? " green" : ""}" style="width:${lap1W}%"></div>${over > 0 ? `<div class="lap2" style="width:${lap2W}%"></div>` : ""}</div>`;
+}
+
 function barHTML(label, used, target){
-  const pct = Math.min(100, target ? used/target*100 : 0);
   const over = used > target;
   const rest = target - used;
   return `<div style="margin-top:10px;">
     <div class="row"><span>${label}</span><span class="num"><b>${yen(used)}</b> <span class="sub">/ 目標 ${yen(target)}</span></span></div>
-    <div class="bar ${over?"over":""}"><div style="width:${pct}%"></div></div>
+    ${lapBarHTML(used, target, true)}
     <div class="sub">${over ? `<span style="color:var(--bad)">${yen(-rest)} 超過</span>` : `あと ${yen(rest)}`}</div>
   </div>`;
 }
@@ -219,6 +226,7 @@ function render(){
   $("foodCard").innerHTML =
     `<div class="row"><span>食費合計</span><span class="big num">${yen(home+out)}</span></div>` +
     `<div class="sub">目標 ${yen(settings.food_home_target+settings.food_out_target)}　${(home+out) <= (settings.food_home_target+settings.food_out_target) ? "あと "+yen(settings.food_home_target+settings.food_out_target-home-out) : '<span style="color:var(--bad)">'+yen(home+out-settings.food_home_target-settings.food_out_target)+" 超過</span>"}</div>` +
+    lapBarHTML(home+out, settings.food_home_target+settings.food_out_target, true) +
     barHTML("自炊費", home, settings.food_home_target) +
     barHTML("外食費", out, settings.food_out_target);
   $("allowCard").innerHTML = allowanceHTML("retsu","れつ小遣い") + allowanceHTML("urara","うらら小遣い");
