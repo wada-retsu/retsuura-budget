@@ -198,16 +198,16 @@ function barHTML(label, used, target){
 
 function allowanceHTML(person, cat){
   const amt = settings.allowance_amount;
-  const cur = sum(allTx.filter(t=>inMonth(t,viewMonth) && t.category===cat));
-  const prev = sum(allTx.filter(t=>inMonth(t,shiftMonth(viewMonth,-1)) && t.category===cat));
-  const advanceIn = Math.min(Math.max(0, prev - amt), amt);
-  const frame = amt - advanceIn;
-  const lap1W = frame > 0 ? Math.min(cur, frame) / frame * 100 : (cur > 0 ? 0 : 0);
-  const lap2Amt = Math.max(0, cur - frame);
-  const lap2W = Math.min(lap2Amt, amt) / amt * 100;
+  const base = sum(allTx.filter(t=>inMonth(t,viewMonth) && t.category===cat));
+  const now = new Date();
+  const isCurrentMonth = viewMonth.getFullYear()===now.getFullYear() && viewMonth.getMonth()===now.getMonth();
+  const nextSum = isCurrentMonth ? sum(allTx.filter(t=>inMonth(t,shiftMonth(viewMonth,1)) && t.category===cat)) : 0;
+  const advance = Math.max(0, base - amt) + nextSum;
+  const lap1W = Math.min(base, amt) / amt * 100;
+  const lap2W = Math.min(advance, amt) / amt * 100;
   return `<div style="margin-top:12px;">
-    <div class="row"><span><b>${PERSON[person]}小遣い</b></span><span class="num"><b>${yen(cur)}</b></span></div>
-    <div class="abar"><div class="lap1" style="width:${lap1W}%"></div>${lap2Amt > 0 ? `<div class="lap2" style="width:${lap2W}%"></div>` : ""}</div>
+    <div class="row"><span><b>${PERSON[person]}小遣い</b></span><span class="num"><b>${yen(base + advance)}</b></span></div>
+    <div class="abar"><div class="lap1" style="width:${lap1W}%"></div>${advance > 0 ? `<div class="lap2" style="width:${lap2W}%"></div>` : ""}</div>
   </div>`;
 }
 
