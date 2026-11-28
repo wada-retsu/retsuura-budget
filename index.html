@@ -58,6 +58,15 @@
   <button class="primary" id="loginBtn">ログイン</button>
 </div>
 
+<div id="passwordView" class="center hidden">
+  <h1 style="font-size:20px;">パスワードの設定</h1>
+  <p class="sub">このアプリで使うパスワードを決めてください</p>
+  <label>新しいパスワード</label>
+  <input id="newPassword" type="password" autocomplete="new-password">
+  <p class="err" id="pwErr"></p>
+  <button class="primary" id="pwBtn">設定する</button>
+</div>
+
 <div id="appView" class="hidden">
   <header>
     <h1>れつうら家計簿</h1>
@@ -315,8 +324,22 @@ async function init(){
   $("logoutBtn").addEventListener("click", async ()=>{ await sb.auth.signOut(); location.reload(); });
   fillFilter();
   resetForm();
+  $("pwBtn").addEventListener("click", async ()=>{
+    const pw = $("newPassword").value;
+    if(!pw || pw.length < 6){ $("pwErr").textContent = "6文字以上で入力してください"; return; }
+    const { error } = await sb.auth.updateUser({ password: pw });
+    if(error){ $("pwErr").textContent = "設定できませんでした：" + error.message; return; }
+    history.replaceState(null, "", location.pathname);
+    $("passwordView").classList.add("hidden");
+    await boot();
+  });
+  const hashType = new URLSearchParams(location.hash.slice(1)).get("type");
   const { data } = await sb.auth.getSession();
-  if(data.session) await boot(); else $("loginView").classList.remove("hidden");
+  if(data.session && (hashType === "invite" || hashType === "recovery")){
+    $("passwordView").classList.remove("hidden");
+  }
+  else if(data.session) await boot();
+  else $("loginView").classList.remove("hidden");
 }
 
 async function boot(){
