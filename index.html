@@ -224,10 +224,12 @@ function render(){
   const monthTx = allTx.filter(t=>inMonth(t,viewMonth));
   const home = sum(monthTx.filter(t=>t.category==="自炊費"));
   const out  = sum(monthTx.filter(t=>t.category==="外食費"));
+  const foodTotalTarget = settings.food_home_target + settings.food_out_target;
+  const foodTotalOver = (home + out) > foodTotalTarget;
   $("foodCard").innerHTML =
-    `<div class="row"><span>食費合計</span><span class="big num">${yen(home+out)}</span></div>` +
-    `<div class="sub">目標 ${yen(settings.food_home_target+settings.food_out_target)}　${(home+out) <= (settings.food_home_target+settings.food_out_target) ? "あと "+yen(settings.food_home_target+settings.food_out_target-home-out) : '<span style="color:var(--bad)">'+yen(home+out-settings.food_home_target-settings.food_out_target)+" 超過</span>"}</div>` +
-    lapBarHTML(home+out, settings.food_home_target+settings.food_out_target, true, true) +
+    `<div class="row"><span>食費合計</span><span class="num"><span class="big">${yen(home+out)}</span> <span class="sub">/ 目標 ${yen(foodTotalTarget)}</span></span></div>` +
+    lapBarHTML(home+out, foodTotalTarget, true, true) +
+    `<div class="sub">${foodTotalOver ? `<span style="color:var(--bad)">${yen(home+out-foodTotalTarget)} 超過</span>` : `あと ${yen(foodTotalTarget-home-out)}`}</div>` +
     barHTML("自炊費", home, settings.food_home_target) +
     barHTML("外食費", out, settings.food_out_target);
   $("allowCard").innerHTML = allowanceHTML("retsu","れつ小遣い") + allowanceHTML("urara","うらら小遣い");
