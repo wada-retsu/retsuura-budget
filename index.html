@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>れつうら家計簿</title>
+<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -62,6 +63,8 @@
   .itemrow .it-unk{ display:flex; align-items:center; gap:2px; font-size:12px; color:var(--sub); flex:none; margin:0; }
   .itemrow .it-unk input{ width:auto; }
   .itemrow .it-del{ flex:none; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 10px; font-size:14px; color:var(--bad); }
+  .secondary{ border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 14px; font-size:14px; color:var(--ink); }
+  .divider{ border-top:1px solid var(--line); margin:12px 0; }
 </style>
 </head>
 <body>
@@ -102,6 +105,12 @@
       <div class="card" id="foodCard"></div>
       <div class="card" id="allowCard"></div>
       <div class="card" id="summaryCard"></div>
+      <div class="card" id="pushCard">
+        <div class="row"><span><b>この端末への通知</b></span><span class="sub" id="pushStatus">確認中…</span></div>
+        <p class="sub" id="pushGuide" style="margin:6px 0 0;">家計簿に記録があったら、2人ともにお知らせします。通知を受け取りたい端末ごとに、ここでONにしてください</p>
+        <p class="err" id="pushErr"></p>
+        <button class="secondary" id="pushBtn" style="margin-top:2px;">通知をONにする</button>
+      </div>
     </section>
 
     <section id="tab-list" class="hidden">
@@ -157,6 +166,7 @@
 const SUPABASE_URL = "https://dylfcivhonwjtfpdeosb.supabase.co";
 const SUPABASE_KEY = "sb_publishable_X5vgbL_gbAT8Vg1RBMdk6Q_SWp8CXLw";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const VAPID_PUBLIC_KEY = "BKGUjGjXca5YHxLC7KCdziYNC-qEr08smPqIDmAVOCLyQgpYg_GizgAZGm7zCv1uJxhBukhgEqvNGOw2H9GjLEo";
 
 const EXPENSE_CATS = ["自炊費","外食費","飲料","日用雑貨費","水道光熱費","通信費","交通費","医療費","医療・保険費","住居費","ローン","れつ小遣い","うらら小遣い","れつ昼飯","うらら昼飯","美容費","娯楽費","その他"];
 const INCOME_CATS = ["給与（れつ）","給与（うらら）","給料","ボーナス","その他収入","その他"];
@@ -393,6 +403,107 @@ async function removeTx(){
   showTab("list");
 }
 
+// ---- Web Push（家計簿の記録通知） ----
+let swRegistration = null;
+let currentUserLabel = "";
+
+function setUserLabel(session){
+  const email = (session && session.user && session.user.email) || "";
+  const prefix = email.split("@")[0] || "";
+  if(/retsu/i.test(prefix)) currentUserLabel = "retsu";
+  else if(/urara/i.test(prefix)) currentUserLabel = "urara";
+  else currentUserLabel = prefix || email;
+}
+
+function urlBase64ToUint8Array(base64String){
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for(let i = 0; i < rawData.length; i++) outputArray[i] = rawData.charCodeAt(i);
+  return outputArray;
+}
+
+async function registerServiceWorker(){
+  if(!("serviceWorker" in navigator)) return null;
+  try {
+    swRegistration = await navigator.serviceWorker.register("sw.js");
+    return swRegistration;
+  } catch(e){
+    return null;
+  }
+}
+
+async function updatePushStatus(){
+  const status = $("pushStatus"), btn = $("pushBtn"), guide = $("pushGuide");
+  if(!status || !btn) return;
+  if(!("Notification" in window) || !("PushManager" in window) || !("serviceWorker" in navigator)){
+    status.textContent = "この開き方では使えません";
+    guide.textContent = "iPhoneでは、ホーム画面に追加したアプリから開いてね（Safariのタブでは通知が使えません）";
+    btn.disabled = true;
+    btn.style.opacity = "0.5";
+    return;
+  }
+  if(!swRegistration) await registerServiceWorker();
+  if(!swRegistration){ status.textContent = "登録に失敗しました"; return; }
+  try {
+    const sub = await swRegistration.pushManager.getSubscription();
+    if(sub){
+      status.textContent = "通知ON済み（この端末）";
+      btn.disabled = true;
+      btn.textContent = "通知ON済み（この端末）";
+      btn.style.opacity = "0.5";
+    } else if(Notification.permission === "denied"){
+      status.textContent = "通知がブロックされています";
+      guide.textContent = "端末の設定で、このアプリの通知を許可してね";
+      btn.disabled = true;
+      btn.style.opacity = "0.5";
+    } else {
+      status.textContent = "まだONになっていません";
+      btn.disabled = false;
+      btn.textContent = "通知をONにする";
+      btn.style.opacity = "";
+    }
+  } catch(e){
+    status.textContent = "状態を確認できませんでした";
+  }
+}
+
+async function enablePush(){
+  $("pushErr").textContent = "";
+  if(!("Notification" in window) || !("PushManager" in window)){
+    $("pushGuide").textContent = "ホーム画面に追加したアプリから開いてね（Safariのタブでは通知が使えません）";
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    if(permission !== "granted"){
+      $("pushErr").textContent = "通知が許可されませんでした。端末の設定を確認してください";
+      await updatePushStatus();
+      return;
+    }
+    if(!swRegistration) await registerServiceWorker();
+    const reg = swRegistration || await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+    });
+    const j = sub.toJSON();
+    const row = {
+      endpoint: j.endpoint,
+      p256dh: j.keys && j.keys.p256dh,
+      auth: j.keys && j.keys.auth,
+      label: currentUserLabel || null
+    };
+    if(!row.endpoint || !row.p256dh || !row.auth) throw new Error("subscription keys missing");
+    const res = await sb.from("budget_push_subscriptions").upsert(row, { onConflict: "endpoint" });
+    if(res.error) throw res.error;
+    await updatePushStatus();
+  } catch(e){
+    $("pushErr").textContent = "通知をONにできませんでした：" + (e && e.message ? e.message : e);
+  }
+}
+
 async function init(){
   segInit("fTypeSeg", fillCategories);
   segInit("fPersonSeg");
@@ -400,6 +511,7 @@ async function init(){
   $("prevMonth").addEventListener("click",()=>{ viewMonth = shiftMonth(viewMonth,-1); render(); });
   $("nextMonth").addEventListener("click",()=>{ viewMonth = shiftMonth(viewMonth, 1); render(); });
   $("filterCategory").addEventListener("change",e=>{ filterCat = e.target.value; renderList(); });
+  $("pushBtn").addEventListener("click", enablePush);
   $("saveBtn").addEventListener("click", save);
   $("addItemBtn").addEventListener("click", ()=> addItemRow());
   $("deleteBtn").addEventListener("click", removeTx);
@@ -433,7 +545,11 @@ async function init(){
 async function boot(){
   $("loginView").classList.add("hidden");
   $("appView").classList.remove("hidden");
+  const { data } = await sb.auth.getSession();
+  if(data.session) setUserLabel(data.session);
   await loadAll();
+  registerServiceWorker();
+  await updatePushStatus();
 }
 
 init();
