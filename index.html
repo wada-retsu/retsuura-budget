@@ -105,6 +105,7 @@
       <div class="card" id="foodCard"></div>
       <div class="card" id="allowCard"></div>
       <div class="card" id="summaryCard"></div>
+      <div class="card" id="chartCard"></div>
       <div class="card" id="pushCard">
         <div class="row"><span><b>この端末への通知</b></span><span class="sub" id="pushStatus">確認中…</span></div>
         <p class="sub" id="pushGuide" style="margin:6px 0 0;">家計簿に記録があったら、2人ともにお知らせします。通知を受け取りたい端末ごとに、ここでONにしてください</p>
@@ -118,6 +119,7 @@
         <label style="margin-top:0;">カテゴリで絞り込み</label>
         <select id="filterCategory"><option value="">すべて</option></select>
       </div>
+      <div id="filterTotal"></div>
       <div id="listBody"></div>
     </section>
 
@@ -249,11 +251,49 @@ function render(){
     `<div class="row"><span>収入</span><b class="num">${yen(inc)}</b></div>
      <div class="row" style="margin-top:6px;"><span>支出</span><b class="num">${yen(exp)}</b></div>
      <div class="row" style="margin-top:6px;"><span>差額</span><b class="num" style="color:${inc-exp<0?"var(--bad)":"var(--acc)"}">${yen(inc-exp)}</b></div>`;
+  renderChart(monthTx);
   renderList();
+}
+
+const CAT_COLORS = ["#4E9A94","#E8A15C","#7B9FE0","#D97777","#9BC53D","#B088C7","#E3C878","#6FB3C9","#D98CB3","#8A9A5B","#C97B4A","#7A7AE0","#5CA8A0","#B5B567","#A0A0A0","#87A96B","#F0A6C0","#6B8E6B"];
+
+function renderChart(monthTx){
+  const expTx = monthTx.filter(t=>t.type==="expense");
+  const total = sum(expTx);
+  if(total <= 0){
+    $("chartCard").innerHTML = `<div class="row"><span><b>カテゴリ別支出</b></span></div><p class="sub" style="margin:6px 0 0;">この月の支出はまだありません</p>`;
+    return;
+  }
+  const byCat = {};
+  expTx.forEach(t=>{ byCat[t.category] = (byCat[t.category]||0) + t.amount; });
+  const entries = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const gap = entries.length > 1 ? 0.6 : 0;
+  let offset = 25;
+  const segs = entries.map(([cat,amt],i)=>{
+    const pct = amt/total*100;
+    const len = Math.max(pct-gap, 0.1);
+    const s = `<circle cx="100" cy="100" r="80" fill="none" stroke="${CAT_COLORS[i%CAT_COLORS.length]}" stroke-width="34" pathLength="100" stroke-dasharray="${len} ${100-len}" stroke-dashoffset="${offset}"/>`;
+    offset -= pct;
+    return s;
+  }).join("");
+  const legend = entries.map(([cat,amt],i)=>`<div class="row" style="margin-top:5px;"><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${CAT_COLORS[i%CAT_COLORS.length]};margin-right:6px;"></span>${cat}</span><span class="num">${yen(amt)} <span class="sub">${(amt/total*100).toFixed(1)}%</span></span></div>`).join("");
+  $("chartCard").innerHTML = `<div class="row"><span><b>カテゴリ別支出</b></span></div>
+    <div style="display:flex;justify-content:center;margin-top:6px;"><svg width="180" height="180" viewBox="0 0 200 200">${segs}<text x="100" y="95" text-anchor="middle" font-size="12" style="fill:var(--sub)">支出合計</text><text x="100" y="117" text-anchor="middle" font-size="16" font-weight="bold" style="fill:var(--ink)">${yen(total)}</text></svg></div>
+    ${legend}`;
 }
 
 function renderList(){
   const monthTx = allTx.filter(t=>inMonth(t,viewMonth) && (!filterCat || t.category===filterCat));
+  if(filterCat){
+    const fExp = sum(monthTx.filter(t=>t.type==="expense"));
+    const fInc = sum(monthTx.filter(t=>t.type==="income"));
+    const parts = [];
+    if(fExp) parts.push(`支出 ${yen(fExp)}`);
+    if(fInc) parts.push(`収入 ${yen(fInc)}`);
+    $("filterTotal").innerHTML = `<div class="card" style="margin-bottom:10px;"><div class="row"><span><b>${filterCat}</b>（${viewMonth.getMonth()+1}月）の合計</span><b class="num">${parts.length ? parts.join(" ・ ") : "¥0"}</b></div></div>`;
+  } else {
+    $("filterTotal").innerHTML = "";
+  }
   const byDay = {};
   monthTx.forEach(t=>{ (byDay[t.date] = byDay[t.date]||[]).push(t); });
   const days = Object.keys(byDay).sort().reverse();
