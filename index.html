@@ -173,6 +173,9 @@ const VAPID_PUBLIC_KEY = "BKGUjGjXca5YHxLC7KCdziYNC-qEr08smPqIDmAVOCLyQgpYg_Gizg
 const EXPENSE_CATS = ["自炊費","外食費","飲料","日用雑貨費","水道光熱費","通信費","交通費","医療費","医療・保険費","住居費","ローン","れつ小遣い","うらら小遣い","れつ昼飯","うらら昼飯","美容費","娯楽費","その他"];
 const INCOME_CATS = ["給与（れつ）","給与（うらら）","給料","ボーナス","その他収入","その他"];
 const PERSON = { retsu:"🐸 れつ", urara:"🥟 うらら", muse:"Muse" };
+const CAT_ICONS = {"自炊費":"🍚","外食費":"🍴","飲料":"🥛","日用雑貨費":"📦","水道光熱費":"💡","通信費":"📱","交通費":"🚃","医療費":"🏥","医療・保険費":"🏥","住居費":"🏡","ローン":"🏠","れつ小遣い":"🐸","うらら小遣い":"🥟","れつ昼飯":"🍛","うらら昼飯":"🍙","美容費":"💄","娯楽費":"🎮","その他":"🧚","給与（れつ）":"💴","給与（うらら）":"💴","給料":"💴","ボーナス":"🎁","賞与":"🎁","その他収入":"💰"};
+const catIcon = c => CAT_ICONS[c] || "🏷️";
+const catLabel = c => `${catIcon(c)} ${c}`;
 const yen = n => "¥" + Number(n||0).toLocaleString("ja-JP");
 
 let settings = { food_home_target:30000, food_out_target:10000, allowance_amount:20000 };
@@ -276,7 +279,7 @@ function renderChart(monthTx){
     offset -= pct;
     return s;
   }).join("");
-  const legend = entries.map(([cat,amt],i)=>`<div class="row" style="margin-top:5px;"><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${CAT_COLORS[i%CAT_COLORS.length]};margin-right:6px;"></span>${cat}</span><span class="num">${yen(amt)} <span class="sub">${(amt/total*100).toFixed(1)}%</span></span></div>`).join("");
+  const legend = entries.map(([cat,amt],i)=>`<div class="row" style="margin-top:5px;"><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${CAT_COLORS[i%CAT_COLORS.length]};margin-right:6px;"></span>${catLabel(cat)}</span><span class="num">${yen(amt)} <span class="sub">${(amt/total*100).toFixed(1)}%</span></span></div>`).join("");
   $("chartCard").innerHTML = `<div class="row"><span><b>カテゴリ別支出</b></span></div>
     <div style="display:flex;justify-content:center;margin-top:6px;"><svg width="180" height="180" viewBox="0 0 200 200">${segs}<text x="100" y="95" text-anchor="middle" font-size="12" style="fill:var(--sub)">支出合計</text><text x="100" y="117" text-anchor="middle" font-size="16" font-weight="bold" style="fill:var(--ink)">${yen(total)}</text></svg></div>
     ${legend}`;
@@ -290,7 +293,7 @@ function renderList(){
     const parts = [];
     if(fExp) parts.push(`支出 ${yen(fExp)}`);
     if(fInc) parts.push(`収入 ${yen(fInc)}`);
-    $("filterTotal").innerHTML = `<div class="card" style="margin-bottom:10px;"><div class="row"><span><b>${filterCat}</b>（${viewMonth.getMonth()+1}月）の合計</span><b class="num">${parts.length ? parts.join(" ・ ") : "¥0"}</b></div></div>`;
+    $("filterTotal").innerHTML = `<div class="card" style="margin-bottom:10px;"><div class="row"><span><b>${catLabel(filterCat)}</b>（${viewMonth.getMonth()+1}月）の合計</span><b class="num">${parts.length ? parts.join(" ・ ") : "¥0"}</b></div></div>`;
   } else {
     $("filterTotal").innerHTML = "";
   }
@@ -300,11 +303,15 @@ function renderList(){
   if(!days.length){ $("listBody").innerHTML = `<p class="sub" style="margin:16px 2px;">この月の記録はまだありません</p>`; return; }
   $("listBody").innerHTML = days.map(d=>{
     const daySum = sum(byDay[d].filter(t=>t.type==="expense"));
-    const rows = byDay[d].map(t=>`<div class="tx" data-id="${t.id}">
-      <div><div>${t.category} <span class="chip">${PERSON[t.entered_by]||t.entered_by}</span>${itemsByTx[t.id] ? " 🧾" : ""}</div>
-      <div class="sub">${[t.store,t.memo].filter(Boolean).join(" / ")||"　"}</div></div>
+    const rows = byDay[d].map(t=>{
+      const detail = [t.store,t.memo].filter(Boolean).join(" / ");
+      const main = detail || catLabel(t.category);
+      const sub = detail ? catLabel(t.category) : "　";
+      return `<div class="tx" data-id="${t.id}">
+      <div><div>${main} <span class="chip">${PERSON[t.entered_by]||t.entered_by}</span>${itemsByTx[t.id] ? " 🧾" : ""}</div>
+      <div class="sub">${sub}</div></div>
       <div class="amt ${t.type==="income"?"inc":""}">${t.type==="income"?"+":"−"}${yen(t.amount)}</div>
-    </div>`).join("");
+    </div>`;}).join("");
     return `<div class="dayhead"><span>${d}</span><span>支出 ${yen(daySum)}</span></div><div class="card" style="margin-top:4px;">${rows}</div>`;
   }).join("");
   document.querySelectorAll(".tx").forEach(el=>el.addEventListener("click",()=>openEdit(el.dataset.id)));
@@ -328,10 +335,10 @@ function segSet(id, v){ $(id).querySelectorAll("button").forEach(x=>x.classList.
 function fillCategories(){
   const type = segGet("fTypeSeg");
   const cats = type==="income" ? INCOME_CATS : EXPENSE_CATS;
-  $("fCategory").innerHTML = cats.map(c=>`<option>${c}</option>`).join("");
+  $("fCategory").innerHTML = cats.map(c=>`<option value="${c}">${catLabel(c)}</option>`).join("");
 }
 function fillFilter(){
-  $("filterCategory").innerHTML = `<option value="">すべて</option>` + EXPENSE_CATS.concat(INCOME_CATS).map(c=>`<option>${c}</option>`).join("");
+  $("filterCategory").innerHTML = `<option value="">すべて</option>` + EXPENSE_CATS.concat(INCOME_CATS).map(c=>`<option value="${c}">${catLabel(c)}</option>`).join("");
 }
 
 function addItemRow(it){
