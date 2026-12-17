@@ -304,11 +304,11 @@ function renderList(){
   $("listBody").innerHTML = days.map(d=>{
     const daySum = sum(byDay[d].filter(t=>t.type==="expense"));
     const rows = byDay[d].map(t=>{
-      const detail = [t.store,t.memo].filter(Boolean).join(" / ");
+      const isMF = t.memo==="MF自動転記"; const detail = [t.store, isMF?null:t.memo].filter(Boolean).join(" / ");
       const main = detail || catLabel(t.category);
       const sub = detail ? catLabel(t.category) : "　";
       return `<div class="tx" data-id="${t.id}">
-      <div><div>${main} <span class="chip">${PERSON[t.entered_by]||t.entered_by}</span>${itemsByTx[t.id] ? " 🧾" : ""}</div>
+      <div><div>${main} <span class="chip">${isMF?PERSON.moneyforward:(PERSON[t.entered_by]||t.entered_by)}</span>${itemsByTx[t.id] ? " 🧾" : ""}</div>
       <div class="sub">${sub}</div></div>
       <div class="amt ${t.type==="income"?"inc":""}">${t.type==="income"?"+":"−"}${yen(t.amount)}</div>
     </div>`;}).join("");
