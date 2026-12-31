@@ -235,15 +235,23 @@ function allowanceHTML(person, cat){
     }
   }
   const budget = amt + carry;
-  const rest = budget - base;
-  const lap1W = budget > 0 ? Math.min(base, budget) / budget * 100 : 100;
-  const over = base - budget;
-  const lap2W = budget > 0 ? Math.min(Math.max(over,0), budget) / budget * 100 : 0;
+  // 今月表示では来月分（前借り）も含めて、実際にあと使える額を出す（2026-12-31 れつ指摘）
+  // 例: うらら12月19,300円＋1月分19,334円 → 使える額40,700円に対して残り1,366円、赤バーは前借り分
+  const now = new Date();
+  const isCurrentMonth = viewMonth.getFullYear()===now.getFullYear() && viewMonth.getMonth()===now.getMonth();
+  const nextSum = isCurrentMonth ? sum(allTx.filter(t=>inMonth(t,shiftMonth(viewMonth,1)) && t.category===cat)) : 0;
+  const used = base + nextSum;
+  const totalBudget = budget + (isCurrentMonth ? amt : 0);
+  const rest = totalBudget - used;
+  const lap1W = totalBudget > 0 ? Math.min(used, Math.max(budget,0)) / totalBudget * 100 : 100;
+  const over = used - budget;
+  const lap2W = totalBudget > 0 ? Math.min(Math.max(over,0), amt) / totalBudget * 100 : 0;
   const carryTxt = carry === 0 ? "" : carry > 0 ? `前月繰越 +${yen(carry)}　` : `前月繰越 ${yen(carry)}　`;
+  const detailTxt = isCurrentMonth ? `今月 ${yen(base)}＋来月分 ${yen(nextSum)}　` : "";
   return `<div style="margin-top:12px;">
-    <div class="row"><span><b>${PERSON[person]}小遣い</b></span><span class="num"><b>${yen(base)}</b> <span class="sub">/ 使える額 ${yen(budget)}</span></span></div>
+    <div class="row"><span><b>${PERSON[person]}小遣い</b></span><span class="num"><b>${yen(used)}</b> <span class="sub">/ 使える額 ${yen(totalBudget)}${isCurrentMonth ? "（来月分含む）" : ""}</span></span></div>
     <div class="abar"><div class="lap1" style="width:${lap1W}%"></div>${over > 0 ? `<div class="lap2" style="width:${lap2W}%"></div>` : ""}</div>
-    <div class="sub">${carryTxt}${rest >= 0 ? `あと ${yen(rest)}` : `<span style="color:var(--bad)">${yen(-rest)} 超過（来月は ${yen(amt+rest)} から）</span>`}</div>
+    <div class="sub">${carryTxt}${detailTxt}${rest >= 0 ? `あと ${yen(rest)}` : `<span style="color:var(--bad)">${yen(-rest)} 超過</span>`}</div>
   </div>`;
 }
 
