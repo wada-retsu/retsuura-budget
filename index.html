@@ -243,9 +243,9 @@ function allowanceHTML(person, cat){
   const used = base + nextSum;
   const totalBudget = budget + (isCurrentMonth ? amt : 0);
   const rest = totalBudget - used;
-  const lap1W = totalBudget > 0 ? Math.min(used, Math.max(budget,0)) / totalBudget * 100 : 100;
+  const lap1W = budget > 0 ? Math.min(used, budget) / budget * 100 : 100;
   const over = used - budget;
-  const lap2W = totalBudget > 0 ? Math.min(Math.max(over,0), amt) / totalBudget * 100 : 0;
+  const lap2W = amt > 0 ? Math.min(Math.max(over,0), amt) / amt * 100 : 0;
   const carryTxt = carry === 0 ? "" : carry > 0 ? `前月繰越 +${yen(carry)}　` : `前月繰越 ${yen(carry)}　`;
   const detailTxt = isCurrentMonth ? `今月 ${yen(base)}＋来月分 ${yen(nextSum)}　` : "";
   return `<div style="margin-top:12px;">
