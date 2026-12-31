@@ -222,15 +222,28 @@ function barHTML(label, used, target){
 function allowanceHTML(person, cat){
   const amt = settings.allowance_amount;
   const base = sum(allTx.filter(t=>inMonth(t,viewMonth) && t.category===cat));
-  const now = new Date();
-  const isCurrentMonth = viewMonth.getFullYear()===now.getFullYear() && viewMonth.getMonth()===now.getMonth();
-  const nextSum = isCurrentMonth ? sum(allTx.filter(t=>inMonth(t,shiftMonth(viewMonth,1)) && t.category===cat)) : 0;
-  const advance = Math.max(0, base - amt) + nextSum;
-  const lap1W = Math.min(base, amt) / amt * 100;
-  const lap2W = Math.min(advance, amt) / amt * 100;
+  // 繰り越し: 余った分も超えた分も翌月に持ち越す（2026-12-31 れつ指定）
+  // 例: 12月19,300円使用 → 1月は20,700円使える / 12月30,000円使用 → 1月は10,000円
+  // 過去データは入力が不完全な月があるため、繰り越しは2026年12月を起点にする
+  let carry = 0;
+  {
+    let cur = new Date(2026, 11, 1);
+    while(cur < viewMonth){
+      const usedM = sum(allTx.filter(t=>inMonth(t,cur) && t.category===cat));
+      carry = amt + carry - usedM;
+      cur = shiftMonth(cur, 1);
+    }
+  }
+  const budget = amt + carry;
+  const rest = budget - base;
+  const lap1W = budget > 0 ? Math.min(base, budget) / budget * 100 : 100;
+  const over = base - budget;
+  const lap2W = budget > 0 ? Math.min(Math.max(over,0), budget) / budget * 100 : 0;
+  const carryTxt = carry === 0 ? "" : carry > 0 ? `前月繰越 +${yen(carry)}　` : `前月繰越 ${yen(carry)}　`;
   return `<div style="margin-top:12px;">
-    <div class="row"><span><b>${PERSON[person]}小遣い</b></span><span class="num"><b>${yen(base + advance)}</b></span></div>
-    <div class="abar"><div class="lap1" style="width:${lap1W}%"></div>${advance > 0 ? `<div class="lap2" style="width:${lap2W}%"></div>` : ""}</div>
+    <div class="row"><span><b>${PERSON[person]}小遣い</b></span><span class="num"><b>${yen(base)}</b> <span class="sub">/ 使える額 ${yen(budget)}</span></span></div>
+    <div class="abar"><div class="lap1" style="width:${lap1W}%"></div>${over > 0 ? `<div class="lap2" style="width:${lap2W}%"></div>` : ""}</div>
+    <div class="sub">${carryTxt}${rest >= 0 ? `あと ${yen(rest)}` : `<span style="color:var(--bad)">${yen(-rest)} 超過（来月は ${yen(amt+rest)} から）</span>`}</div>
   </div>`;
 }
 
