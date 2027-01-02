@@ -244,9 +244,8 @@ function allowanceHTML(person, cat){
   // 表示用: 前月の超過（carry<0）は今月の使用分としてバーに入れる。使える額は2万円＋余りの繰越まで
   const dispUsed = used - Math.min(carry, 0);
   const dispBudget = amt + Math.max(carry, 0);
-  // 「あと」は、来月分を前借りしている時だけ来月の枠を含める（2027-01-02 れつ指摘: 1月表示で34,901円になっていた）
-  const borrowing = isCurrentMonth && (nextSum > 0 || used > budget);
-  const rest = budget - used + (borrowing ? amt : 0);
+  // 「あと」は来月分（前借り）を含めない。今月分＋前月繰越だけで出す（2027-01-02 れつ指示）
+  const rest = budget - used;
   const lap1W = dispBudget > 0 ? Math.min(dispUsed, dispBudget) / dispBudget * 100 : 100;
   const over = dispUsed - dispBudget;
   const lap2W = amt > 0 ? Math.min(Math.max(over,0), amt) / amt * 100 : 0;
